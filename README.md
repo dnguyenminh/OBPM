@@ -81,6 +81,19 @@ curl -H "X-User-Id: tester-01" \
      http://localhost:8080/api/v1/worklist/LoanOrder
 ```
 
+> **Already have a PostgreSQL?** Skip the container and reuse your own instance. The defaults are
+> `jdbc:postgresql://localhost:5432/obpm` with role `bpm_user` / password `bpm_password`; override
+> them with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`:
+>
+> ```powershell
+> $env:DB_URL = "jdbc:postgresql://localhost:5432/obpm"
+> $env:DB_USERNAME = "bpm_user"
+> $env:DB_PASSWORD = "bpm_password"
+> ```
+>
+> The role needs `CONNECT` and `CREATE` on the database — Flyway creates the `platform` and
+> `flowable` schemas itself.
+
 > **Port 5432 already in use?** The application refuses to start with a clear message when
 > PostgreSQL is unreachable. Pick another host port and tell the application about it:
 >
@@ -104,7 +117,7 @@ instead of dying inside Flyway:
 | Symptom | Meaning | Fix |
 | --- | --- | --- |
 | `PostgreSQL is not reachable at host:port` | Nothing is listening on that address. | `docker compose up -d postgres` (use `POSTGRES_PORT=5433` when 5432 is taken). |
-| `rejected the credentials of role "bpm_user"` | A PostgreSQL server answered, but it is **not** the bundled database — the usual cause is another local PostgreSQL on port 5432. | Start the bundled database on a free port and pass `--spring.datasource.url=jdbc:postgresql://localhost:5433/obpm`. |
+| `rejected the credentials of role "bpm_user"` | A PostgreSQL server answered, but it is **not** the bundled database — the usual cause is another local PostgreSQL on port 5432. | Either reuse that server with the right credentials (`DB_USERNAME` / `DB_PASSWORD`), or start the bundled database on a free port and pass `--spring.datasource.url=jdbc:postgresql://localhost:5433/obpm`. |
 | `does not know the database "obpm"` | The server is reachable but the database is missing. | Create it or point `DB_URL` at an existing database. |
 
 Both messages are produced by `DataSourcePrecheck` / `DataSourceFailureAnalyzer` in
