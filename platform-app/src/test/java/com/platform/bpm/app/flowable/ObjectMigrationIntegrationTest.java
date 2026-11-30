@@ -47,7 +47,18 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
-        "spring.data.redis.repositories.enabled=false"
+        "spring.data.redis.repositories.enabled=false",
+        // The background workers must not run here: they would claim the outbox events before the
+        // test drives them manually and would race with the TRUNCATE in setUp() (foreign key
+        // violations on platform.idx_loanorder).
+        "platform.exposer.worker-enabled=false",
+        "platform.dispatch.worker-enabled=false",
+        // Neither process definition contains an asynchronous job, so the Flowable job executor is
+        // pure overhead here. Without this it keeps polling the database after Testcontainers has
+        // stopped the container and the JVM shutdown blocks for minutes.
+        "flowable.async-executor-activate=false",
+        // ... and the pool must not wait 30s for a connection that can no longer be established.
+        "spring.datasource.hikari.connection-timeout=2000"
 })
 @Testcontainers(disabledWithoutDocker = true)
 @ActiveProfiles("local")

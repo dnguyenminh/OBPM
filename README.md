@@ -34,6 +34,34 @@ An enterprise Object-Oriented Business Process Management (OO-BPM) platform buil
 
 ## Quick Start
 
+### PowerShell (Windows)
+
+```powershell
+# 1. Start local PostgreSQL 16 (Redis 7 / MinIO are optional, see "Runtime Dependencies")
+docker compose up -d postgres
+
+#    If port 5432 is already taken by another local PostgreSQL, use a free port:
+#    $env:POSTGRES_PORT=5433; docker compose up -d postgres
+
+# 2. Build and run tests (Java 21 required)
+.\gradlew.bat test
+
+# 3. Run the platform locally
+.\gradlew.bat :platform-app:bootRun --args="--spring.profiles.active=local"
+
+#    Point it at a non-default PostgreSQL port:
+#    .\gradlew.bat :platform-app:bootRun --args="--spring.profiles.active=local `
+#      --spring.datasource.url=jdbc:postgresql://localhost:5433/obpm"
+
+# 4. Call the API
+curl.exe -H "X-User-Id: tester-01" `
+          -H "X-User-Roles: CREDIT_OFFICER" `
+          -H "X-User-Attr-branchCode: HCM_01" `
+          http://localhost:8080/api/v1/worklist/LoanOrder
+```
+
+### Bash / macOS / Linux
+
 ```bash
 # 1. Start local PostgreSQL 16 (Redis 7 / MinIO are optional, see "Runtime Dependencies")
 docker compose up -d postgres
@@ -45,21 +73,43 @@ docker compose up -d postgres
 
 # 3. Run the platform locally
 ./gradlew :platform-app:bootRun --args='--spring.profiles.active=local'
-#    Non-default PostgreSQL port:
-#    ./gradlew :platform-app:bootRun --args='--spring.profiles.active=local \
-#      --spring.datasource.url=jdbc:postgresql://localhost:5433/obpm'
 
 # 4. Call the API
-curl -H "X-API-Key: $OBPM_API_KEY" \
-     -H "X-User-Id: tester-01" \
+curl -H "X-User-Id: tester-01" \
      -H "X-User-Roles: CREDIT_OFFICER" \
      -H "X-User-Attr-branchCode: HCM_01" \
      http://localhost:8080/api/v1/worklist/LoanOrder
 ```
 
+> **Port 5432 already in use?** The application refuses to start with a clear message when
+> PostgreSQL is unreachable. Pick another host port and tell the application about it:
+>
+> | Shell | Command |
+> | --- | --- |
+> | PowerShell | `$env:POSTGRES_PORT=5433; docker compose up -d postgres` |
+> | Bash | `POSTGRES_PORT=5433 docker compose up -d postgres` |
+>
+> then run with `--spring.datasource.url=jdbc:postgresql://localhost:5433/obpm`.
+> The check can be disabled with `--platform.datasource.precheck=false`.
+
 > The application uses Java 21 preview features (`ScopedValue`), therefore `--enable-preview` is
 > required. It is already wired into `bootRun` and into the Docker image entrypoint — add the flag
 > manually when running `java -jar` yourself.
+
+### Troubleshooting startup
+
+The platform checks the database before it opens the first connection and reports what is wrong
+instead of dying inside Flyway:
+
+| Symptom | Meaning | Fix |
+| --- | --- | --- |
+| `PostgreSQL is not reachable at host:port` | Nothing is listening on that address. | `docker compose up -d postgres` (use `POSTGRES_PORT=5433` when 5432 is taken). |
+| `rejected the credentials of role "bpm_user"` | A PostgreSQL server answered, but it is **not** the bundled database — the usual cause is another local PostgreSQL on port 5432. | Start the bundled database on a free port and pass `--spring.datasource.url=jdbc:postgresql://localhost:5433/obpm`. |
+| `does not know the database "obpm"` | The server is reachable but the database is missing. | Create it or point `DB_URL` at an existing database. |
+
+Both messages are produced by `DataSourcePrecheck` / `DataSourceFailureAnalyzer` in
+`platform-app/src/main/java/com/platform/bpm/app/diagnostics/`. The reachability check can be
+switched off with `--platform.datasource.precheck=false`.
 
 ## Authentication & Identity
 
@@ -92,6 +142,7 @@ them explicitly with `EXPOSER_WORKER_ENABLED=false` / `DISPATCH_WORKER_ENABLED=f
 | Environment variable | Default | Description |
 | --- | --- | --- |
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/obpm` / `bpm_user` / `bpm_password` | Datasource. |
+| `DATASOURCE_PRECHECK` | `true` | Abort startup with an actionable message when PostgreSQL is unreachable. |
 | `OBPM_API_KEY` | *(empty)* | Shared secret for the API. |
 | `OBPM_API_KEY_HEADER` | `X-API-Key` | Header carrying the API key. |
 | `SERVER_PORT` | `8080` | HTTP port. |

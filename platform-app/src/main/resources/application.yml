@@ -42,14 +42,17 @@ spring:
 flowable:
   database-schema: flowable
   database-schema-update: true
+  # One switch for both engines: the BPMN and the CMMN configuration both read this property.
   async-executor-activate: true
-  cmmn:
-    async-executor-activate: true
   check-process-definitions: true
   process-definition-location-prefix: classpath*:/processes/
   cmmn-definition-location-prefix: classpath*:/cases/
 
 platform:
+  datasource:
+    # Fail fast with an actionable message when PostgreSQL is not reachable, instead of dying
+    # deep inside Flyway with a misleading "password authentication failed".
+    precheck: ${DATASOURCE_PRECHECK:true}
   storage:
     local-dir: ${STORAGE_LOCAL_DIR:${java.io.tmpdir}/obpm-storage}
     bucket: ${STORAGE_BUCKET:obpm-documents}
