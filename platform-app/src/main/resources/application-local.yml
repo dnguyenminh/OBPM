@@ -1,0 +1,14 @@
+spring:
+  flyway:
+    enabled: true
+  jpa:
+    show-sql: false
+
+# The outbox exposer / dispatch workers stay ENABLED in the local profile: without them the
+# CQRS read models (platform.idx_*) are never populated and /api/v1/worklist always returns [].
+# Disable them explicitly when needed: EXPOSER_WORKER_ENABLED=false DISPATCH_WORKER_ENABLED=false
+
+logging:
+  level:
+    com.platform.bpm: DEBUG
+    org.flowable: INFO

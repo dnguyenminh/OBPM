@@ -1,0 +1,24 @@
+# Build outputs
+**/build/
+**/out/
+**/.gradle/
+.gradle/
+bin/
+
+# VCS / IDE
+.git/
+.gitignore
+.idea/
+*.iml
+.vscode/
+
+# Local tooling & secrets
+opencode.json
+.mcp.json
+.env
+*.log
+
+# Local runtime artifacts
+k8s/
+*.md
+!README.md

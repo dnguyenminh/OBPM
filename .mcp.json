@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "notebooklm": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "notebooklm-mcp@latest"
+      ]
+    }
+  }
+}

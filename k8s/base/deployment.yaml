@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: obpm-platform
+  labels:
+    app: obpm-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: obpm-platform
+  template:
+    metadata:
+      labels:
+        app: obpm-platform
+    spec:
+      containers:
+        - name: obpm-platform
+          image: obpm-platform:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            # Disable Flyway on API pods; migrations run exclusively via dedicated pre-deploy Job
+            - name: FLYWAY_ENABLED
+              value: "false"
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: obpm-db-secret
+                  key: url
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: obpm-db-secret
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: obpm-db-secret
+                  key: password
+            # Shared secret authenticating every /api/** call. Without it the API would accept
+            # unauthenticated X-User-Roles headers (anyone could claim the ADMIN role).
+            - name: OBPM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: obpm-api-key
+                  key: api-key
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "768Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: obpm-platform
+spec:
+  selector:
+    app: obpm-platform
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

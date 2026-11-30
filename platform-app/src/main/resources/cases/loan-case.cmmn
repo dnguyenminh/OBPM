@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
+             xmlns:flowable="http://flowable.org/cmmn"
+             targetNamespace="http://platform.bpm.com/loan/case">
+
+    <case id="loanOrderCase" name="Loan Order Case">
+        <casePlanModel id="loanCasePlanModel" name="Loan Case Lifecycle">
+            <planItem id="planItemIntake" name="Initial Document Verification" definitionRef="intakeTask"/>
+            <planItem id="planItemUnderwriting" name="Credit Underwriting" definitionRef="underwritingTask">
+                <entryCriterion id="entrySubmittedSentry" sentryRef="sentrySubmitted"/>
+            </planItem>
+
+            <!-- Sentry dynamically evaluates business object payload via DynamicObjectELResolver -->
+            <sentry id="sentrySubmitted">
+                <ifPart>
+                    <condition><![CDATA[${obj.loan.status == 'SUBMITTED'}]]></condition>
+                </ifPart>
+            </sentry>
+
+            <humanTask id="intakeTask"
+                       name="Verify Customer Intake"
+                       flowable:candidateGroups="CREDIT_OFFICER"/>
+
+            <humanTask id="underwritingTask"
+                       name="Perform Credit Underwriting"
+                       flowable:candidateGroups="SENIOR_APPROVER"/>
+        </casePlanModel>
+    </case>
+</definitions>

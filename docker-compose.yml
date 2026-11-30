@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: obpm-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-obpm}
+      POSTGRES_USER: ${POSTGRES_USER:-bpm_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bpm_password}
+    ports:
+      # Host ports are overridable so the stack can coexist with other local services
+      # (e.g. POSTGRES_PORT=5433 docker compose up -d).
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - obpm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bpm_user} -d ${POSTGRES_DB:-obpm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: obpm-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: obpm-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-obpm_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-obpm_minio_password}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - obpm_minio:/data
+
+volumes:
+  obpm_pgdata:
+  obpm_minio:

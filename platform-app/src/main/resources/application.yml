@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: obpm-platform
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/obpm}
+    username: ${DB_USERNAME:bpm_user}
+    password: ${DB_PASSWORD:bpm_password}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: platform
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    schemas:
+      - platform
+      - flowable
+    default-schema: platform
+    create-schemas: true
+    baseline-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      repositories:
+        enabled: false
+      # Never let an optional Redis outage stall a request for a full minute.
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+      timeout: ${REDIS_TIMEOUT:2s}
+      client-type: lettuce
+      lettuce:
+        shutdown-timeout: 100ms
+
+flowable:
+  database-schema: flowable
+  database-schema-update: true
+  async-executor-activate: true
+  cmmn:
+    async-executor-activate: true
+  check-process-definitions: true
+  process-definition-location-prefix: classpath*:/processes/
+  cmmn-definition-location-prefix: classpath*:/cases/
+
+platform:
+  storage:
+    local-dir: ${STORAGE_LOCAL_DIR:${java.io.tmpdir}/obpm-storage}
+    bucket: ${STORAGE_BUCKET:obpm-documents}
+  security:
+    # Shared secret required on every /api/** call. Empty => open access (dev only, logs a warning).
+    api-key: ${OBPM_API_KEY:}
+    api-key-header: ${OBPM_API_KEY_HEADER:X-API-Key}
+  exposer:
+    worker-enabled: ${EXPOSER_WORKER_ENABLED:true}
+    poll-interval-ms: 500
+    max-concurrency: 12
+  dispatch:
+    worker-enabled: ${DISPATCH_WORKER_ENABLED:true}
+    poll-interval-ms: 500
+    max-concurrency: 12
+  sla:
+    timezone: Asia/Ho_Chi_Minh
+    work-start: "08:30"
+    work-end: "17:30"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+  health:
+    # Redis is provisioned as optional infrastructure but is not used by the platform yet:
+    # keeping its indicator enabled made /actuator/health return 503 (and block for 60s)
+    # whenever Redis was absent, even though every business feature stayed healthy.
+    redis:
+      enabled: false
+
+server:
+  port: ${SERVER_PORT:8080}

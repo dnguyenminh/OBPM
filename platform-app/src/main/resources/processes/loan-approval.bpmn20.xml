@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://platform.bpm.com/loan">
+
+    <process id="loanApprovalProcess" name="Loan Order Approval Process" isExecutable="true">
+        <startEvent id="startEvent" name="Loan Submitted"/>
+
+        <sequenceFlow id="flowToGateway" sourceRef="startEvent" targetRef="amountDecisionGateway"/>
+
+        <exclusiveGateway id="amountDecisionGateway" name="Check High Value Loan" default="flowStandard"/>
+
+        <!-- Evaluates directly against DynamicObjectELResolver (${obj}) backed by TxObjectCache -->
+        <sequenceFlow id="flowHighValue" sourceRef="amountDecisionGateway" targetRef="seniorApprovalTask">
+            <conditionExpression xsi:type="tFormalExpression"
+                                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+                <![CDATA[${obj.loan.amount > 500000000}]]>
+            </conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flowStandard" sourceRef="amountDecisionGateway" targetRef="branchApprovalTask"/>
+
+        <userTask id="seniorApprovalTask"
+                  name="Senior Credit Committee Approval"
+                  flowable:candidateGroups="SENIOR_APPROVER"/>
+
+        <userTask id="branchApprovalTask"
+                  name="Branch Credit Officer Review"
+                  flowable:candidateGroups="CREDIT_OFFICER"/>
+
+        <sequenceFlow id="flowSeniorEnd" sourceRef="seniorApprovalTask" targetRef="endEvent"/>
+        <sequenceFlow id="flowBranchEnd" sourceRef="branchApprovalTask" targetRef="endEvent"/>
+
+        <endEvent id="endEvent" name="Approval Complete"/>
+    </process>
+</definitions>
