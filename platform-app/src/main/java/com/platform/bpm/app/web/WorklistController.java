@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,7 @@ public class WorklistController {
     private final SchemaMerger schemaMerger;
     private final EngineLifecycleAdapter lifecycleAdapter;
     private final UserContextExtractor userExtractor;
+    private final TaskVariablesParser variablesParser;
 
     public WorklistController(
             AdvancedWorklistService worklistService,
@@ -48,7 +50,8 @@ public class WorklistController {
             ClassDefRepository classDefRepo,
             SchemaMerger schemaMerger,
             EngineLifecycleAdapter lifecycleAdapter,
-            UserContextExtractor userExtractor) {
+            UserContextExtractor userExtractor,
+            TaskVariablesParser variablesParser) {
         this.worklistService = worklistService;
         this.savedFilterService = savedFilterService;
         this.accessPolicyService = accessPolicyService;
@@ -56,6 +59,7 @@ public class WorklistController {
         this.schemaMerger = schemaMerger;
         this.lifecycleAdapter = lifecycleAdapter;
         this.userExtractor = userExtractor;
+        this.variablesParser = variablesParser;
     }
 
     @GetMapping("/{className}")
@@ -134,11 +138,15 @@ public class WorklistController {
         return Map.of("taskId", taskId, "assignee", assignee, "status", "REASSIGNED");
     }
 
+    /**
+     * Completes a BPMN/CMMN task. The variable payload is optional: clients that only send the
+     * task id (no body, or a form-encoded body) are supported as well.
+     */
     @PostMapping("/tasks/{taskId}/complete")
     public Map<String, Object> completeTask(
             @PathVariable String taskId,
-            @RequestBody(required = false) Map<String, Object> variables) {
-        lifecycleAdapter.completeTask(taskId, variables);
+            HttpServletRequest request) throws IOException {
+        lifecycleAdapter.completeTask(taskId, variablesParser.parse(request));
         return Map.of("taskId", taskId, "status", "COMPLETED");
     }
 
