@@ -3,6 +3,11 @@ spring:
     enabled: true
   jpa:
     show-sql: false
+  datasource:
+    hikari:
+      # A local run shares the database with whatever else is running on the machine.
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
 
 # The outbox exposer / dispatch workers stay ENABLED in the local profile: without them the
 # CQRS read models (platform.idx_*) are never populated and /api/v1/worklist always returns [].

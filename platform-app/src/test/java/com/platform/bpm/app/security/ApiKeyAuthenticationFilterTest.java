@@ -77,6 +77,30 @@ class ApiKeyAuthenticationFilterTest {
     }
 
     @Test
+    void shouldKeepTheServiceIndexPublic() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(chain.getRequest()).isNotNull();
+    }
+
+    @Test
+    void shouldNotTreatEveryPathAsPublicBecauseOfTheRootPath() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/worklist/LoanOrder");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(chain.getRequest()).isNull();
+    }
+
+    @Test
     void shouldAllowEverythingWhenNoApiKeyIsConfigured() throws Exception {
         ApiKeyAuthenticationFilter openFilter =
                 new ApiKeyAuthenticationFilter("", "X-API-Key", JsonMapper.builder().build());

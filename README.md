@@ -126,6 +126,11 @@ switched off with `--platform.datasource.precheck=false`.
 
 ## Authentication & Identity
 
+> **No web UI.** OBPM is a headless REST API — there is no HTML dashboard. Opening
+> `http://localhost:8080/` in a browser returns a JSON **service index** that lists every route.
+> That index and the actuator health endpoints are public; everything under `/api/**` needs the API
+> key.
+
 | Header | Meaning |
 | --- | --- |
 | `X-API-Key` | Shared secret authenticating the caller (`OBPM_API_KEY`). `Authorization: Bearer <key>` is accepted too. |
@@ -150,11 +155,55 @@ The outbox exposer and dispatch workers are enabled in every profile (including 
 the CQRS read models would never be populated and `/api/v1/worklist` would always be empty. Disable
 them explicitly with `EXPOSER_WORKER_ENABLED=false` / `DISPATCH_WORKER_ENABLED=false`.
 
+## Running next to other services (shared PostgreSQL / limited RAM)
+
+The platform is designed to live next to other applications on the same machine and to share a
+single PostgreSQL instance with them.
+
+**Database footprint.** The `obpm` database ends up at roughly **13 MB** (16 platform tables +
+43 Flowable tables). The DMN, IDM, EventRegistry and App engines are switched off in
+`application.yml` because nothing in the code base uses them — that removes 19 tables and four
+async executors. Flowable recreates them automatically if you ever re-enable an engine.
+
+**Connection pool.** The default Hikari pool is deliberately small (`DB_POOL_MAX=20`,
+`DB_POOL_MIN_IDLE=5`; the `local` profile uses 10 / 2) so the shared database is not flooded with
+idle backends.
+
+**Application RAM.** A capped heap is the single most effective knob:
+
+| Command | Working set | Notes |
+| --- | --- | --- |
+| `java -jar platform-app.jar` | ~545 MB | JVM picks a default heap (1/4 of RAM). |
+| `java -Xmx256m -jar platform-app.jar` | ~450 MB | Recommended for a shared machine. |
+
+Run the packaged jar instead of `bootRun` when RAM matters — `bootRun` also keeps a Gradle daemon
+alive (~380 MB with the heap cap configured in `gradle.properties`):
+
+```powershell
+# Build once
+.\gradlew.bat :platform-app:bootJar
+
+# Run with a capped heap - no Gradle daemon involved
+java --enable-preview -Xmx256m -jar platform-app\build\libs\platform-app-1.0.0-SNAPSHOT.jar --spring.profiles.active=local
+```
+
+**PostgreSQL itself.** `docker stats` often reports several GiB for a PostgreSQL container. Most of
+that is the kernel's *page cache* (`file` in `memory.stat`), which the kernel reclaims
+automatically under memory pressure — it is not a leak. Check the real usage with:
+
+```bash
+docker exec <container> cat /sys/fs/cgroup/memory.stat | grep -E '^(anon|file|kernel|shmem) '
+```
+
+`anon` is what the PostgreSQL processes actually occupy; `file` is reclaimable cache.
+
 ## Configuration Reference
 
 | Environment variable | Default | Description |
 | --- | --- | --- |
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/obpm` / `bpm_user` / `bpm_password` | Datasource. |
+| `DB_POOL_MAX` / `DB_POOL_MIN_IDLE` | `20` / `5` (`local`: `10` / `2`) | Hikari connection pool. |
+| `TOMCAT_MAX_THREADS` / `TOMCAT_MIN_SPARE_THREADS` | `50` / `10` | Tomcat platform threads (request handling runs on virtual threads). |
 | `DATASOURCE_PRECHECK` | `true` | Abort startup with an actionable message when PostgreSQL is unreachable. |
 | `OBPM_API_KEY` | *(empty)* | Shared secret for the API. |
 | `OBPM_API_KEY_HEADER` | `X-API-Key` | Header carrying the API key. |

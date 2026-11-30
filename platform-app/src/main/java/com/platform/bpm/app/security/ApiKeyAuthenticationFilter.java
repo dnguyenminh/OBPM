@@ -29,7 +29,8 @@ import java.util.Map;
  * the caller itself is authenticated, which is what this filter provides: without a configured key
  * every request is rejected, so nobody can simply claim the {@code ADMIN} role.
  *
- * <p>Actuator health/info endpoints stay open so Kubernetes probes keep working.
+ * <p>Actuator health/info endpoints stay open so Kubernetes probes keep working. The service index
+ * at {@code /} is open as well - it exposes nothing but the list of routes.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
@@ -38,6 +39,9 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthenticationFilter.class);
 
     private static final List<String> PUBLIC_PATHS = List.of("/actuator/health", "/actuator/info");
+
+    /** The service index is public; it only lists routes, it never returns business data. */
+    private static final String INDEX_PATH = "/";
 
     private final String apiKey;
     private final String apiKeyHeader;
@@ -81,6 +85,9 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isPublic(HttpServletRequest request) {
         String uri = request.getRequestURI();
+        if (INDEX_PATH.equals(uri)) {
+            return true;
+        }
         return PUBLIC_PATHS.stream().anyMatch(uri::startsWith);
     }
 

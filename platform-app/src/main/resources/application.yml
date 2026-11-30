@@ -9,8 +9,10 @@ spring:
     username: ${DB_USERNAME:bpm_user}
     password: ${DB_PASSWORD:bpm_password}
     hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
+      # Kept small on purpose: the platform usually shares its PostgreSQL with other applications.
+      # Raise DB_POOL_MAX / DB_POOL_MIN_IDLE when the database is dedicated.
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
   jpa:
     open-in-view: false
     hibernate:
@@ -47,6 +49,17 @@ flowable:
   check-process-definitions: true
   process-definition-location-prefix: classpath*:/processes/
   cmmn-definition-location-prefix: classpath*:/cases/
+  # The platform only drives the BPMN and the CMMN engine. Every additional engine costs an async
+  # executor, its own set of schema tables and a noticeable amount of RAM - and none of them is
+  # referenced anywhere in the code base. Re-enable them here if a feature starts to use them.
+  dmn:
+    enabled: false
+  idm:
+    enabled: false
+  eventregistry:
+    enabled: false
+  app:
+    enabled: false
 
 platform:
   datasource:
@@ -92,3 +105,10 @@ management:
 
 server:
   port: ${SERVER_PORT:8080}
+  tomcat:
+    # The platform is frequently deployed next to other services on the same machine. Tomcat's
+    # default of 200 platform threads costs both memory and context switches, and the request
+    # handling itself runs on virtual threads (spring.threads.virtual.enabled).
+    threads:
+      max: ${TOMCAT_MAX_THREADS:50}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:10}
